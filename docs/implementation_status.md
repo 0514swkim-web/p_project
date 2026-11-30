@@ -12,19 +12,21 @@ The-Hand 7조 · 제스처 판별·데이터·성능 평가 파트(제스처 담
 
 ## 현재 상태
 
-마지막 갱신 2026-11-24 · 테스트 62개 통과 · 최종 제출 2026-12-13
+마지막 갱신 2026-11-30 · 테스트 70개 통과 · 최종 제출 2026-12-13 (팀 노션 공지는 최종결과보고서 12/18, 확인 필요)
 
 | 단계 | 내용 | 상태 |
 | --- | --- | --- |
-| 1 | `/hand/state` 형식 | 초안 완료, 팀 합의 대기 |
+| 1 | `/hand/state` 형식 | **팀 형식 v0.1(11/14 확정)·v0.1.1(11/26)로 대체.** 내 초안은 폐기, `team_bridge.py`로 팀 형식에 맞춤 (11/30) |
 | 2 | 클러치·높이 제스처 후보 | 초안 완료. 11/21 V자를 엄지와 무관하게 변경. 클러치는 비조작 동작 비교로 확정 예정 |
 | 3 | 랜드마크 수집 스크립트 | 완료, 본 수집 전 |
 | 4 | 전처리·특징 추출 (78차원) | 완료 |
 | 5 | 규칙 기반 판별기 | 완료. 11/21 첫 실측 튜닝(엄지·OK·신뢰도 계산) |
 | 6 | 분류기 학습·비교 | 완료, 가짜 데이터로만 검증 |
-| 7 | 안정화·클러치 상태 머신 | 완료. 11/21 짧은 손 끊김(0.3초) 허용 추가 |
+| 7 | 안정화·클러치 상태 머신 | 완료. 11/21 짧은 손 끊김(0.3초) 허용 추가. 11/30 안정화 3→5프레임(팀 요구사항) |
 | 8 | 평가 지표 | 완료, 실데이터 전 |
-| 9 | ROS 2 노드 연동 | 미착수. `live.py`가 노드 뼈대 역할, WSL2 Gazebo 시뮬 준비됨 |
+| 9 | ROS 2 노드 연동 | **방향 확정 (11/30)**: 별도 노드를 만들지 않고 팀 인식 노드(`hand_teleop.ros_node`)에 붙인다. 다리 `team_bridge.py` 완료(테스트 8개), 팀 저장소 `feat/clutch-gesture` 브랜치 작업 전 |
+
+**팀 합의 반영 (11/30, 팀 노션 전체 읽음)**: `/hand/state` v0.1.1 형식 · 제스처 5프레임 연속일 때만 실행 · 손 소실·위치 튐 → 즉시 IDLE, 재개는 활성화 제스처로만(팀 노드 `ResumeGuard`, 지금은 `/hand/activate` 서비스가 임시로 대신) · 클러치 상태 머신은 인식부 소유 · 높이는 제어부가 y 변화량으로 계산 · 팀 노드는 영상을 좌우 반전하지 않음(내 데이터는 거울 모드 → 다리에서 x 반전) · 개발 환경 Ubuntu 24.04 + ROS 2 Jazzy(numpy<2, WSL은 웹캠 불가) · 팀 저장소는 기능별 브랜치 → PR → 1명 승인
 
 **실측 환경 현황**: 지금까지 손 실측은 야외·내장 웹캠·약 10 FPS 한 번뿐 (참여자 T01). 11/24 ZIO 웹캠 확보, 실내에서 1280×720 MJPG 30 FPS 확인, 실시간 데모(손 인식 포함)도 약 30 FPS.
 
@@ -47,23 +49,26 @@ The-Hand 7조 · 제스처 판별·데이터·성능 평가 파트(제스처 담
 | R3 | OK에서 약지·소지가 덜 펴지면 신뢰도 낮음 | 157° (여유 0.23). 11/24 실내는 168~175°로 문제없음 → OK 실패 원인은 R5 | R5와 같이 처리 |
 | R4 | 야외 10 FPS | **11/24 해결**: 실내 ZIO 카메라 30.3 FPS, 손 인식 포함 약 30 FPS (A 녹화 평균 30, 인식 약 10ms) | 어두운 곳 FPS는 C4에서 확인 |
 | R5 | 엄지 거리가 손 각도·카메라 위치에 따라 크게 달라 엄지가 들어간 손 모양이 실패 (11/24 실내 A) | 손바닥 엄지 0.69~0.80 (야외 0.97~1.45, 임계값 0.75) → none · 엄지 척 0.81~0.83 → 신뢰도 0.2 · OK 엄지 0.54~0.67 → 엄지 접힘이라 OK 조건 불통과. 멀거나 옆 각도 샤카 0.75~0.82 | B 녹화 후 튜닝 #2: 손바닥 엄지 무관(`?1111`), OK 조건을 엄지 대신 검지 반쯤 굽힘(OK 131~139° vs 꽉 접음 약 95°)으로, 엄지 거리 임계값 재검토 |
+| R6 | 팀 규칙(손 소실 한 프레임이면 즉시 IDLE, 재개는 클러치)에서는 짧은 인식 끊김마다 클러치를 다시 해야 함 (11/30) | 실내 30 FPS 로그의 9프레임(0.3초) 이하 끊김: A(정면, 89초) 1번 · C(멀리·옆 각도, 185초) 12번, 그중 11번이 1프레임 | 팀 노드에선 팀 규칙대로(`lost_grace_s=0`). D 조작 시나리오 녹화로 조작 중 끊김 빈도를 재서, 잦으면 "1~2프레임 끊김은 HOLD로 버티기"를 팀원A·팀원C에게 근거와 함께 제안 |
 
 ## 팀 공유 필요
 
-- [ ] 손 소실 규칙 구체화: "손 소실 → 일시정지"를 "즉시 위치 고정, 0.3초 넘으면 일시정지"로 (안전 담당 팀원C와 확인)
-- [ ] `/hand/state` 형식 합의 (팀원A 데이터 포맷 초안과 통합)
+- [x] ~~`/hand/state` 형식 합의~~ → 11/14 팀원A 형식으로 확정됨, 내 초안 폐기 (11/30 확인)
+- [x] ~~손 소실 규칙~~ → 팀 규칙 "손 소실·튐 → 즉시 IDLE, 재개는 활성화 제스처로만"(11/28 팀 노드 재개 보호)을 따른다. 내 0.3초 끊김 허용은 팀 노드에서 끔. 30 FPS 실데이터로 끊김이 잦으면 다시 제안 (R6)
 - [ ] Windows 환경이면 matplotlib 3.10.9 사용 (스마트 앱 컨트롤이 3.11.2 차단 → mediapipe 실행 불가)
+- [ ] 제스처 판별을 팀 노드에 붙이는 방식 공유: `TeamGestureBridge.update()` → `mode`·`gripper`, 클러치가 켜지는 프레임에 `ResumeGuard.arm()` (기존 `/hand/activate` 서비스는 시험용으로 유지)
+- [ ] 활성화한 손만 추적: 팀 `tracker.select_hand`가 반대 손으로 넘어가는 문제(실험 기록 "알려진 위험")는 활성화 제스처가 붙을 때 처리하기로 되어 있음 → 클러치가 켜질 때 `tracker.reset()`/손 고정 방식 팀원A와 정하기
 
-**합의가 필요한 질문** (`/hand/state` 형식과 함께)
+**11/30 팀 노션 기준 정리된 질문** (예전 합의 질문 8개)
 
-1. 클러치 상태 머신을 인식부(제스처 노드)에서 돌릴지, 제어부에서 돌릴지
-2. 좌표 단위: 정규화 좌표 [0,1] (제안) vs 픽셀
-3. `height_input`을 인식부에서 계산할지, 제어부가 `position.y`로 직접 계산할지
-4. QoS: `BEST_EFFORT` + `KEEP_LAST(1)` 제안
-5. 팀원A(손 추적·필터) → 제스처: 같은 노드에서 함수 호출 vs `/hand/landmarks` 토픽 분리
-6. `hand_interfaces` 메시지 패키지 담당과 저장소 위치
-7. mediapipe 버전을 1.2.2(Tasks API)로 맞출지 (Ubuntu Python 3.12 설치 확인 필요)
-8. 비조작 동작 프레임을 분류기 학습에서 빼는 것 (손 흔들기 = 손바닥 모양이라 `none` 라벨과 충돌). 계획서 방식은 옵션(`--nonop-as-none`)으로 남겨둠
+1. 클러치 상태 머신 → **인식부 소유** (메시지 정의 "클러치 상태 기계는 인식부가 소유")
+2. 좌표 → 정규화, 두 축 모두 영상 너비로 나눔, 반전 안 한 영상
+3. 높이 → **제어부가 HEIGHT 모드에서 y 변화량으로 계산** (`height_input` 없음)
+4. QoS → 팀 노드는 RELIABLE + KEEP_LAST(1)
+5. 손 추적 → 제스처 → **같은 노드에서 함수 호출** (랜드마크 토픽 분리는 보류)
+6. 메시지 패키지 → 팀 저장소 `hand_teleop_msgs`
+7. mediapipe → 팀은 1.2.3 (Tasks API), numpy 1.26.4, opencv-contrib 4.11 (Jazzy 호환)
+8. 비조작 동작 프레임을 분류기 학습에서 빼는 것 → 아직 공유 안 함 (내 파트 안의 결정)
 
 ## 다음 할 일
 
@@ -71,7 +76,9 @@ The-Hand 7조 · 제스처 판별·데이터·성능 평가 파트(제스처 담
 - [ ] D·E·F 녹화 (집), C4 조명 조건은 조명 바꿀 수 있는 곳에서
 - [ ] 팀원 데이터 수집 → 분류기 학습·규칙과 비교
 - [ ] 클러치 후보 확정
-- [ ] ROS 2 노드로 감싸기 (`/hand/state` 발행), WSL2 Gazebo 시뮬과 연동
+- [ ] 팀 저장소에 제스처 붙이기: 최신 `main`에서 `feat/clutch-gesture` 브랜치 → `features`·`rules`·`state_machine`·`team_bridge`를 `hand_teleop/gesture/`로 옮기고 `ros_node.py`에서 호출 → PR (1명 승인)
+- [ ] Ubuntu 24.04 + ROS 2 Jazzy 환경 (팀원A `tools/setup_ros_jazzy.sh`). WSL은 웹캠이 안 돼서 듀얼부팅 권장
+- [ ] 팀 노드 + 명령 생성 노드 + Gazebo로 시뮬 연동 (팀원A 노드 `auto_resume:=true`는 시뮬 전용)
 - [ ] 엄지 판정 방식 재검토 (거리 하나로는 각도에 약함, R5)
 - [ ] 실험 프로토콜·동의서 초안 팀 공유 (`docs/experiment_protocol.md`, `docs/consent_form.md`). R1·R2 촬영 자세 문구 반영
 
@@ -93,32 +100,37 @@ flowchart LR
   F --> G["로봇 Gazebo / OMX-AI"]
 ```
 
-### /hand/state 메시지 형식 (초안 v0.1)
+### /hand/state 메시지 형식 (팀 v0.1.1)
 
-카메라 프레임마다(약 30 Hz) 발행. 명령 생성 노드는 0.2초 동안 수신이 없으면 일시정지. 패키지명 제안 `hand_interfaces/msg/HandState.msg`. 전체 초안은 `docs/hand_state_format.md`.
+11/14 팀 확정, 11/26 설명 보강. 원본은 팀 저장소 `hand_teleop_msgs/msg/HandState.msg`. 인식 노드 하나가 카메라 프레임마다(약 30 Hz) 발행하고, 손이 없어도 `hand_detected=false`로 계속 발행한다(0.2초 끊김 = 인식부 고장). 내 예전 초안과의 대응표는 `docs/hand_state_format.md` 맨 위.
 
-| 필드 | 타입 | 의미 |
-| --- | --- | --- |
-| `header` | std_msgs/Header | stamp = 프레임 캡처 시각 (지연 측정 기준) |
-| `frame_index` | uint32 | 프레임 번호 (누락 확인) |
-| `hand_detected` | bool | 손이 인식됐는가 |
-| `handedness` | string | "Left" / "Right" (거울 반전 후) |
-| `detection_confidence` | float32 | MediaPipe 손 인식 신뢰도 [0,1] |
-| `position` | geometry_msgs/Point | 손 기준점(손목 + 손가락 뿌리 4개 평균). x·y는 정규화 이미지 좌표 [0,1], z 미사용 |
-| `control_mode` | uint8 | 0 IDLE 대기 · 1 PLANAR 평면 이동 · 2 HEIGHT 높이 · 3 PAUSED 일시정지 |
-| `hold_position` | bool | true면 현재 위치 유지 (정지 후보 감지 즉시, 그리퍼 전환 중, 손이 잠깐 안 보일 때) |
-| `height_input` | float32 | HEIGHT 모드 때만 유효. 진입 시점 대비 손의 y 변화량, 위로 +, 화면 높이 = 1.0 |
-| `gripper_state` | uint8 | 0 UNKNOWN · 1 OPEN · 2 CLOSED (안정화 후 값) |
-| `gesture` | string | 디버그용: 이번 프레임 판별 결과 (palm, fist, call, peace, none 등) |
-| `gesture_confidence` | float32 | 디버그용: 판별 신뢰도 [0,1] |
+| 필드 | 타입 | 뜻 | 누가 채우나 |
+| --- | --- | --- | --- |
+| `header.stamp` | Time | 카메라 프레임 획득 시각, `frame_id="camera"` | 팀 노드 |
+| `hand_detected` | bool | 손 유무 (검출 임계값 미만이면 false) | 팀 노드 |
+| `handedness` | uint8 | 0 UNKNOWN / 1 LEFT / 2 RIGHT (실제 손) | 팀 노드 |
+| `confidence` | float32 | 좌우 판별 점수(항상 0.5 이상). 정지 판단에 안 씀 | 팀 노드 |
+| `x`, `y` | float32 | 필터 거친 손 기준점(손목·검지 MCP·새끼 MCP 평균). 반전 안 한 영상, 두 축 모두 너비로 정규화 | 팀 노드 |
+| `mode` | uint8 | 0 IDLE / 1 MOVE / 2 HEIGHT / 3 HOLD | **제스처 (`team_bridge`)** |
+| `gripper` | uint8 | 0 OPEN / 1 CLOSE, 5프레임 연속일 때만 바뀜 | **제스처 (`team_bridge`)** |
 
-**명령 생성 노드가 할 일 (제안)**
+**내 상태 머신 → 팀 `mode`**: IDLE·PAUSED → IDLE(일시정지도 IDLE) · 활성 중 위치 고정(클러치 확인 중, 그리퍼 전환 중) → HOLD · PLANAR → MOVE · HEIGHT → HEIGHT. 그리퍼 UNKNOWN → OPEN.
 
-- IDLE / PAUSED → 로봇 정지
-- IDLE → PLANAR 전환 순간의 손 위치·로봇 위치를 기준점으로 저장 (클러치 기준 상대 매핑)
-- PLANAR → 기준점 대비 `position` 변화량 × 배율 = 로봇 좌우·전후
-- HEIGHT → `height_input` × 배율 = 로봇 상하, 평면 고정
-- `hold_position` = true → 모드와 관계없이 위치 고정
+**제어부(팀원B)가 하는 일**: IDLE/HOLD → MOVE/HEIGHT로 들어가는 순간과 MOVE ↔ HEIGHT가 바뀌는 순간마다 (손 x,y, 로봇 위치)를 새 기준점으로 잡는다(클러치 기준 상대 매핑). MOVE는 x,y 변화량 → 평면, HEIGHT는 y 변화량 → 높이(x 무시).
+
+**팀 노드에 붙이는 방식** (`src/gesture/team_bridge.py`, ROS 없는 순수 Python):
+
+```python
+bridge = TeamGestureBridge(aspect=width / height)
+r = bridge.update(t, hand.landmarks if hand else None, hand.handedness if hand else 0, jumped)
+if r.activated:
+    guard.arm(True)                      # 클러치 제스처가 /hand/activate 서비스를 대신
+msg.mode = r.mode if guard.update(hand is not None, jumped) else HandState.MODE_IDLE
+msg.gripper = r.gripper
+```
+
+- 팀 노드는 영상을 반전하지 않으므로 랜드마크 x를 1 − x로 바꿔 거울 좌표(내 녹화·튜닝 조건)로 판별한다.
+- 팀 안전 규칙에 맞춰 손 소실·위치 튐은 그 프레임부터 일시정지(`lost_grace_s=0`). 내 데모(`live_demo.py`)는 0.3초 허용 그대로.
 
 ### 제스처 후보와 판별 규칙
 
@@ -165,9 +177,9 @@ stateDiagram-v2
 - **클러치 토글**: 한 번 전환한 뒤에는 손을 풀었다가 다시 해야 다음 전환
 - **클러치 짧은 끊김 허용**: 클러치 유지 중 0.15초 이하 오인식은 유지로 봄
 - **손 끊김 허용** (11/21): 손이 안 보이면 즉시 위치 고정, 0.3초 안에 돌아오면 모드 유지, 넘으면 PAUSED (재개는 클러치)
-- **안정화**: 모드·그리퍼 전환은 같은 제스처가 3프레임(30 FPS 기준 약 0.1초) 연속일 때만 인정
+- **안정화**: 모드·그리퍼 전환은 같은 제스처가 5프레임(30 FPS 기준 약 0.17초) 연속일 때만 인정 (11/30 팀 요구사항에 맞춰 3→5)
 - **위치 고정(`hold_position`)**: 활성 중 클러치가 보이면 0.5초 확정 전이라도 즉시, 그리퍼가 바뀌는 중에도 고정 (파지 순간 흔들림 방지)
-- **수치 조정**: `state_machine.py`의 `ControlConfig` (유지 0.5초 · 클러치 끊김 0.15초 · 3프레임 · 손 끊김 0.3초)
+- **수치 조정**: `state_machine.py`의 `ControlConfig` (유지 0.5초 · 클러치 끊김 0.15초 · 5프레임 · 손 끊김 0.3초, 팀 노드에서는 0초)
 
 ### 데이터 수집·학습·성능 평가
 
@@ -212,7 +224,8 @@ stateDiagram-v2
 | `pipeline.py` | 위 단계를 묶어 프레임 → HandState |
 | `training.py` | 데이터셋 구성, 교차검증 비교 |
 | `evaluation.py` | 오작동률·활성화 실패율·조건별 정확도 |
-| `live.py` | 실시간 처리 + 화면 표시 + 프레임별 로그 (데모와 ROS 노드가 공유) |
+| `live.py` | 실시간 처리 + 화면 표시 + 프레임별 로그 (데모용) |
+| `team_bridge.py` | 팀 인식 노드용 다리: 팀 좌표 → 판별·상태 머신 → 팀 `mode`·`gripper` |
 | `synthetic.py` | 테스트용 가짜 손 |
 
 **환경**: Python 3.11.9, mediapipe 1.2.2 (Tasks API, 예전 `mp.solutions` 없음), 모델 파일 `assets/hand_landmarker.task`, Windows는 matplotlib 3.10.9. 버전은 `requirements.txt`에 고정.
@@ -234,6 +247,8 @@ python scripts\evaluate.py --data "data\raw\*.csv" --clutch call
 
 | 날짜 | 변경 | 구분 | 단계 | 팀 공유 | 요약 | 바뀐 파일 |
 | --- | --- | --- | --- | --- | --- | --- |
+| 2026-11-30 | 팀 `/hand/state` v0.1.1 다리 (`team_bridge.py`) | 기능 | 1·7·9 | 필요 | 팀 노션 전체를 읽고 확정된 팀 형식에 맞춤. 팀 노드의 랜드마크(반전 안 함, 실제 손 라벨)를 거울 좌표로 바꿔 판별 → 내 상태 머신 결과를 `mode`(IDLE/MOVE/HEIGHT/HOLD)·`gripper`(OPEN/CLOSE)로 변환, 클러치가 켜지는 프레임을 알려 `ResumeGuard.arm()` 호출. 손 소실·튐은 즉시 IDLE(팀 재개 보호 규칙). 테스트 8개 추가 | `src/gesture/team_bridge.py`, `tests/test_team_bridge.py`, `docs/hand_state_format.md` |
+| 2026-11-30 | 제스처 안정화 3 → 5프레임 | 결정 | 7 | — | 팀 요구사항 명세서 "제스처는 5프레임 연속 같을 때만 실행"과 `/hand/state` v0.1.1 gripper 설명에 맞춤 (30 FPS 기준 0.1 → 0.17초). 기존 테스트 그대로 통과 | `src/gesture/state_machine.py` |
 | 2026-11-24 | 녹화·로그 덮어쓰기 방지 | 기능 | 도구 | — | `live_demo.py`에서 `--record`/`--log` 파일이 이미 있으면 영상·CSV에 같은 번호(`_2`, `_3`…)를 붙여 새로 저장. 같은 이름으로 A·B·C를 연달아 실행해 A·B가 덮어써진 일이 계기 | `src/gesture/live.py`, `scripts/live_demo.py`, `tests/test_live.py` |
 | 2026-11-24 | 실내 녹화 가이드 (튜닝 #2용, A~F) | 문서 | 5·7·도구 | — | ZIO 30 FPS 실내 녹화 순서: A 기본 손 모양 9종 · B 엄지 경계 8종 · C 거리/각도/조명 4조건 · D 조작 시나리오 · E 비조작 동작 5종×4회 · F 클러치 후보 4개×10회. 손 모양 사이 손을 화면 밖으로 2초 빼서 CSV에서 자동 구간 분리 | `docs/recording_guide.md` |
 | 2026-11-24 | 웹캠 MJPG 요청 순서 수정 (ZIO 5 → 30 FPS) | 환경 | 3·도구 | — | ZIO-C960(`--camera 1`)이 YUY2로 열려 1280×720에서 5 FPS. DirectShow에서 MJPG를 해상도·FPS보다 먼저 요청하면 무시됨 → 나중에 요청하도록 변경, MJPG 30.3 FPS 확인. 내장 웹캠(0번)은 30 FPS 그대로 | `src/gesture/camera.py` |

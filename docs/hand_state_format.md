@@ -1,6 +1,25 @@
 # `/hand/state` 메시지 형식 (초안 v0.1)
 
-작성: 제스처 담당 · 2026-11-11 · **팀 합의 전 제안안**
+> **⚠️ 2026-11-30: 이 초안은 쓰지 않는다.** 팀은 11/14 팀원A(팀장)의 형식을 `/hand/state` v0.1로 확정했고
+> 11/26 v0.1.1로 설명을 보강했다 (팀 저장소 `hand_teleop_msgs/msg/HandState.msg`가 원본).
+> 이 모듈은 `src/gesture/team_bridge.py`로 그 형식에 맞춰 `mode`·`gripper`를 낸다. 아래는 기록용으로 남긴다.
+>
+> | 팀 v0.1.1 필드 | 이 초안의 대응 | 다리(`team_bridge`)에서 |
+> | --- | --- | --- |
+> | `hand_detected` | 같음 | 팀 노드가 채움 |
+> | `handedness` uint8 (0 UNKNOWN / 1 LEFT / 2 RIGHT, 실제 손 기준) | `handedness` string | 정수 → "Left"/"Right" |
+> | `confidence` (좌우 판별 점수, 정지 판단에 안 씀) | `detection_confidence` | 쓰지 않음 (검출 임계값은 노드 `min_confidence`) |
+> | `x`, `y` (필터 적용, 손목·검지 MCP·새끼 MCP 평균, **반전 안 한 영상**, 두 축 모두 너비로 정규화) | `position` (손목+MCP 4개, 거울 영상) | 팀 노드가 채움. 랜드마크는 x → 1 − x로 거울 좌표로 바꿔 판별 |
+> | `mode` 0 IDLE / 1 MOVE / 2 HEIGHT / 3 HOLD | `control_mode` + `hold_position` | IDLE·PAUSED → IDLE, 활성 중 위치 고정 → HOLD, PLANAR → MOVE, HEIGHT → HEIGHT |
+> | `gripper` 0 OPEN / 1 CLOSE (5프레임 연속일 때만 바뀜) | `gripper_state` 0 UNKNOWN / 1 OPEN / 2 CLOSED | UNKNOWN → OPEN |
+> | 없음 (제어부가 HEIGHT에서 y 변화량을 직접 씀) | `height_input` | 내보내지 않음 |
+> | 없음 | `frame_index`, `gesture`, `gesture_confidence` | 디버그는 로그로만 |
+>
+> 합의 질문 정리: 클러치 상태 머신은 **인식부 소유**(1번), 좌표는 정규화(2번), 높이는 **제어부가 y로 계산**(3번),
+> 같은 노드에서 함수 호출(5번, 랜드마크 토픽 분리는 보류), 메시지 패키지는 팀 저장소 `hand_teleop_msgs`(6번),
+> mediapipe 1.2.x Tasks API(7번). QoS는 팀 노드가 RELIABLE + KEEP_LAST(1)(4번).
+
+작성: 제스처 담당 · 2026-11-11 · **팀 합의 전 제안안 (11/30 팀 형식으로 대체됨)**
 근거: 과제계획서 4.1(시스템 구조, 클러치 상태 전이, 예외 처리)
 
 ## 1. 위치

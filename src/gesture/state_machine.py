@@ -60,7 +60,9 @@ class ControlConfig:
     roles: dict = field(default_factory=default_roles)
     clutch_hold_s: float = 0.5
     clutch_grace_s: float = 0.15  # 클러치 유지 중 이보다 짧은 끊김(오인식)은 봐준다
-    stable_frames: int = 3  # 30 FPS 기준 약 0.1초
+    # 30 FPS 기준 약 0.17초. 팀 요구사항 명세서 "제스처는 5프레임 연속 같을 때만 실행"
+    # (11/30 반영, 이전 3프레임). /hand/state v0.1.1의 gripper 설명도 5프레임.
+    stable_frames: int = 5
     # 손이 이보다 짧게 안 보이면 모드는 유지하고 위치만 고정 (로봇은 즉시 멈춤, 재개에 클러치 불필요).
     # 11/21 실측(야외 10 FPS): 0.07~0.27초 인식 끊김이 잦았고, 매번 PAUSED로 떨어져 클러치를 다시 해야 했다.
     lost_grace_s: float = 0.3
